@@ -1,0 +1,17 @@
+[
+    {
+        "nombre": "El Principito",
+        "autor": "Antoine de Saint-Exupéry",
+        "genero": "Fábula"
+    },
+    {
+        "nombre": "La Odisea",
+        "autor": "Homero",
+        "genero": "Épica"
+    },
+    {
+        "nombre": "Cien años de soledad",
+        "autor": "Gabriel García Márquez",
+        "genero": "Novela"
+    }
+]
