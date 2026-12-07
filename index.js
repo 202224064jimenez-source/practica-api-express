@@ -1,18 +1,32 @@
 
+require('dotenv').config();
+
 const express = require('express');
+const mongoose = require('mongoose');
+const conectarDB = require('./config/db');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// Permitir recibir datos JSON
 app.use(express.json());
 
-// Arreglo de libros
-let libros = [
-    { id: 1, nombre: 'Cien años de soledad', autor: 'Gabriel García Márquez', genero: 'Novela' },
-    { id: 2, nombre: 'El principito', autor: 'Antoine de Saint-Exupéry', genero: 'Fábula' },
-    { id: 3, nombre: 'Don Quijote', autor: 'Miguel de Cervantes', genero: 'Aventura' }
-];
+// Modelo de libros para MongoDB
+const libroSchema = new mongoose.Schema({
+    nombre: {
+        type: String,
+        required: true
+    },
+    autor: {
+        type: String,
+        required: true
+    },
+    genero: {
+        type: String,
+        required: true
+    }
+});
+
+const Libro = mongoose.model('Libro', libroSchema);
 
 // Ruta principal
 app.get('/', (req, res) => {
@@ -20,64 +34,84 @@ app.get('/', (req, res) => {
 });
 
 // 1. GET: Obtener todos los libros
-app.get('/api/recursos', (req, res) => {
-    res.json(libros);
+app.get('/api/recursos', async (req, res) => {
+    try {
+        const libros = await Libro.find();
+        res.json(libros);
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al consultar libros' });
+    }
 });
 
 // 2. GET: Obtener un libro por ID
-app.get('/api/recursos/:id', (req, res) => {
-    const libro = libros.find(l => l.id === Number(req.params.id));
+app.get('/api/recursos/:id', async (req, res) => {
+    try {
+        const libro = await Libro.findById(req.params.id);
 
-    if (!libro) {
-        return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        if (!libro) {
+            return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        }
+
+        res.json(libro);
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al buscar el libro' });
     }
-
-    res.json(libro);
 });
 
-// 3. POST: Agregar un nuevo libro
-app.post('/api/recursos', (req, res) => {
-    const nuevoLibro = {
-        id: libros.length > 0 ? Math.max(...libros.map(l => l.id)) + 1 : 1,
-        nombre: req.body.nombre,
-        autor: req.body.autor,
-        genero: req.body.genero
-    };
+// 3. POST: Registrar un libro
+app.post('/api/recursos', async (req, res) => {
+    try {
+        const nuevoLibro = new Libro({
+            nombre: req.body.nombre,
+            autor: req.body.autor,
+            genero: req.body.genero
+        });
 
-    libros.push(nuevoLibro);
+        const libroGuardado = await nuevoLibro.save();
 
-    res.status(201).json(nuevoLibro);
+        res.status(201).json(libroGuardado);
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al registrar el libro' });
+    }
 });
 
 // 4. PUT: Actualizar un libro
-app.put('/api/recursos/:id', (req, res) => {
-    const libro = libros.find(l => l.id === Number(req.params.id));
+app.put('/api/recursos/:id', async (req, res) => {
+    try {
+        const libroActualizado = await Libro.findByIdAndUpdate(
+            req.params.id,
+            req.body,
+            { new: true, runValidators: true }
+        );
 
-    if (!libro) {
-        return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        if (!libroActualizado) {
+            return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        }
+
+        res.json(libroActualizado);
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al actualizar el libro' });
     }
-
-    libro.nombre = req.body.nombre ?? libro.nombre;
-    libro.autor = req.body.autor ?? libro.autor;
-    libro.genero = req.body.genero ?? libro.genero;
-
-    res.json(libro);
 });
 
 // 5. DELETE: Eliminar un libro
-app.delete('/api/recursos/:id', (req, res) => {
-    const indice = libros.findIndex(l => l.id === Number(req.params.id));
+app.delete('/api/recursos/:id', async (req, res) => {
+    try {
+        const libroEliminado = await Libro.findByIdAndDelete(req.params.id);
 
-    if (indice === -1) {
-        return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        if (!libroEliminado) {
+            return res.status(404).json({ mensaje: 'Libro no encontrado' });
+        }
+
+        res.json({ mensaje: 'Libro eliminado correctamente' });
+    } catch (error) {
+        res.status(500).json({ mensaje: 'Error al eliminar el libro' });
     }
-
-    libros.splice(indice, 1);
-
-    res.json({ mensaje: 'Libro eliminado correctamente' });
 });
 
-// Iniciar servidor
-app.listen(PORT, () => {
-    console.log(`Servidor funcionando en http://localhost:${PORT}`);
+// Conectar base de datos e iniciar servidor
+conectarDB().then(() => {
+    app.listen(PORT, () => {
+        console.log(`Servidor funcionando en http://localhost:${PORT}`);
+    });
 });
