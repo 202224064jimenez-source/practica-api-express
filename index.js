@@ -5,8 +5,15 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const conectarDB = require('./config/db');
 
+const multer = require('multer');
+const fs = require('fs');
+const path = require('path');
+const csv = require('csv-parser');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+const upload = multer({ dest: 'uploads/' });
 
 app.use(cors());
 app.use(express.json());
@@ -28,6 +35,69 @@ const libroSchema = new mongoose.Schema({
 });
 
 const Libro = mongoose.model('Libro', libroSchema);
+
+// Importar archivos JSON y CSV
+app.post('/api/recursos/importar', upload.single('archivo'), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ mensaje: 'No se recibió ningún archivo' });
+    }
+
+    const extension = path.extname(req.file.originalname).toLowerCase();
+
+    try {
+        let registros = [];
+
+        if (extension === '.json') {
+            const contenido = fs.readFileSync(req.file.path, 'utf8');
+            registros = JSON.parse(contenido);
+
+        } else if (extension === '.csv') {
+            registros = await new Promise((resolve, reject) => {
+                const filas = [];
+
+                fs.createReadStream(req.file.path)
+                    .pipe(csv())
+                    .on('data', (fila) => filas.push(fila))
+                    .on('end', () => resolve(filas))
+                    .on('error', reject);
+            });
+
+        } else {
+            return res.status(400).json({
+                mensaje: 'Formato no válido. Utiliza JSON o CSV.'
+            });
+        }
+
+        if (!Array.isArray(registros) || registros.length === 0) {
+            throw new Error('El archivo no contiene registros válidos');
+        }
+
+        const resultado = await Libro.insertMany(registros);
+
+        res.status(200).json({
+            mensaje: 'Importación exitosa',
+            totalInsertados: resultado.length
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            mensaje: 'Error al importar los datos',
+            error: error.message
+        });
+
+    } finally {
+        if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
+    }
+});
+
+
+
+
+
+
+
 
 // Ruta principal
 app.get('/', (req, res) => {
@@ -95,6 +165,7 @@ app.put('/api/recursos/:id', async (req, res) => {
     }
 });
 
+
 // 5. DELETE: Eliminar un libro
 app.delete('/api/recursos/:id', async (req, res) => {
     try {
@@ -107,6 +178,57 @@ app.delete('/api/recursos/:id', async (req, res) => {
         res.json({ mensaje: 'Libro eliminado correctamente' });
     } catch (error) {
         res.status(500).json({ mensaje: 'Error al eliminar el libro' });
+    }
+});
+
+// Exportar registros en formato JSON o CSV
+app.get('/api/recursos/exportar/:formato', async (req, res) => {
+    try {
+        const libros = await Libro.find().lean();
+        const formato = req.params.formato.toLowerCase();
+
+        if (formato === 'json') {
+            res.setHeader(
+                'Content-Disposition',
+                'attachment; filename=datos_exportados.json'
+            );
+            res.setHeader('Content-Type', 'application/json');
+
+            return res.json(libros);
+        }
+
+        if (formato === 'csv') {
+            const encabezados = ['nombre', 'autor', 'genero'];
+            const filas = [encabezados.join(',')];
+
+            libros.forEach(libro => {
+                const valores = encabezados.map(campo =>
+                    `"${String(libro[campo] ?? '').replace(/"/g, '""')}"`
+                );
+
+                filas.push(valores.join(','));
+            });
+
+            const csvData = '\uFEFF' + filas.join('\n');
+
+            res.setHeader(
+                'Content-Disposition',
+                'attachment; filename=datos_exportados.csv'
+            );
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+
+            return res.send(csvData);
+        }
+
+        return res.status(400).json({
+            mensaje: 'Formato no válido. Usa json o csv.'
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            mensaje: 'Error al exportar los datos',
+            error: error.message
+        });
     }
 });
 

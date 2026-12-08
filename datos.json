@@ -1,0 +1,53 @@
+
+[
+    {
+        "nombre": "Cien años de soledad",
+        "autor": "Gabriel García Márquez",
+        "genero": "Realismo mágico"
+    },
+    {
+        "nombre": "Don Quijote de la Mancha",
+        "autor": "Miguel de Cervantes",
+        "genero": "Novela"
+    },
+    {
+        "nombre": "La Odisea",
+        "autor": "Homero",
+        "genero": "Épica"
+    },
+    {
+        "nombre": "El principito",
+        "autor": "Antoine de Saint-Exupéry",
+        "genero": "Fábula"
+    },
+    {
+        "nombre": "Drácula",
+        "autor": "Bram Stoker",
+        "genero": "Terror"
+    },
+    {
+        "nombre": "Frankenstein",
+        "autor": "Mary Shelley",
+        "genero": "Ciencia ficción"
+    },
+    {
+        "nombre": "La metamorfosis",
+        "autor": "Franz Kafka",
+        "genero": "Ficción"
+    },
+    {
+        "nombre": "Orgullo y prejuicio",
+        "autor": "Jane Austen",
+        "genero": "Romance"
+    },
+    {
+        "nombre": "El retrato de Dorian Gray",
+        "autor": "Oscar Wilde",
+        "genero": "Novela"
+    },
+    {
+        "nombre": "Moby Dick",
+        "autor": "Herman Melville",
+        "genero": "Aventura"
+    }
+]
